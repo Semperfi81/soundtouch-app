@@ -109,6 +109,17 @@
          <b>Android:</b> in Chrome öffnen → ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.<br>
          <b>PC:</b> in Chrome/Edge oben rechts auf „Installieren“.</p>
     </div>
+    <div id="zugaenge-bereich" hidden>
+      <h2>Zugänge (PINs)</h2>
+      <div id="zugaenge" class="karte"></div>
+      <form id="zugang-neu" class="suchzeile">
+        <input id="zugang-name" placeholder="Name, z. B. Marco" autocomplete="off">
+        <input id="zugang-pin" inputmode="numeric" placeholder="PIN" autocomplete="off" style="max-width:110px">
+        <button type="submit">Anlegen</button>
+      </form>
+      <p class="hinweis">Jede Person meldet sich mit ihrem eigenen PIN an. Löschen sperrt den Zugang sofort.</p>
+    </div>
+    <p id="ich" class="hinweis"></p>
     <div class="knoepfe"><button id="abmelden">Abmelden</button></div>
   </section>
 </main>

@@ -7,6 +7,7 @@ let favoriten = [];
 let filialen = [];
 let filiale = localStorage.getItem('filiale') || '';
 let ziel = localStorage.getItem('ziel') || '';
+let ich = { name: '', admin: false };
 const ziehen = new Map(); // ip -> Zeitpunkt, bis zu dem Polling den Regler nicht überschreibt
 
 // ---------------------------------------------------------------- Helfer
@@ -308,7 +309,40 @@ $('#gruppe-aufloesen').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- Einstellungen
+async function ladeIch() {
+  try { ich = await api('/ich'); } catch { /* egal */ }
+  $('#ich').textContent = ich.admin ? 'Angemeldet mit dem Chef-PIN.' : ich.name ? `Angemeldet als ${ich.name}.` : '';
+  $('#zugaenge-bereich').hidden = !ich.admin;
+  if (ich.admin) ladeZugaenge();
+}
+async function ladeZugaenge() {
+  try {
+    const liste = await api('/zugaenge');
+    $('#zugaenge').innerHTML = liste.map(z => `
+      <div class="ezeile">
+        <div class="info"><div>${esc(z.name)}</div><div>eigener PIN</div></div>
+        <button class="klein rot" data-zweg="${esc(z.id)}" data-name="${esc(z.name)}">Löschen</button>
+      </div>`).join('') || '<p class="hinweis">Noch keine Zugänge – nur der Chef-PIN funktioniert.</p>';
+  } catch (e) { if (!(e instanceof NichtAngemeldet)) toast(e.message, true); }
+}
+$('#zugaenge').addEventListener('click', async e => {
+  const b = e.target.closest('[data-zweg]');
+  if (!b || !confirm(`Zugang von ${b.dataset.name} löschen?`)) return;
+  try { await api('/zugaenge/' + encodeURIComponent(b.dataset.zweg), { method: 'DELETE' }); ladeZugaenge(); toast('Zugang gelöscht'); }
+  catch (x) { toast(x.message, true); }
+});
+$('#zugang-neu').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    await api('/zugaenge', { method: 'POST', body: { name: $('#zugang-name').value, pin: $('#zugang-pin').value } });
+    toast(`Zugang für ${$('#zugang-name').value.trim()} angelegt`);
+    $('#zugang-name').value = ''; $('#zugang-pin').value = '';
+    ladeZugaenge();
+  } catch (x) { toast(x.message, true); }
+});
+
 function renderEinst() {
+  ladeIch();
   $('#einst-filialen').innerHTML = filialen.map(f => `
     <div class="ezeile">
       <div class="info"><div><span class="punkt${f.online ? ' an' : ''}"></span>${esc(f.name)}${f.name === filiale ? ' ✓' : ''}</div>
@@ -343,6 +377,7 @@ $('#box-neu').addEventListener('submit', e => {
 
 // ---------------------------------------------------------------- Start
 function start() {
+  ladeIch();
   ladeZaehler = 0;
   laden();
   ladeFavoriten();

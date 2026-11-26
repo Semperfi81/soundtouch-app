@@ -32,6 +32,7 @@ const RADIO_APIS = [
 const bekannteFilialen = new Set(String(process.env.FILIALEN || 'Haupt,Grünwaldkopf').split(',').map(s => s.trim()).filter(Boolean));
 const bruecken = new Map(); // filiale -> { ws, pending, seit }
 let favoriten = { liste: [], ts: 0 };
+let zugaenge = { liste: [], ts: 0 }; // [{ id, name, salt, hash }] – wird in den Brücken gespeichert
 
 // ---------------------------------------------------------------- Helfer
 const gleich = (a, b) => {
@@ -54,18 +55,32 @@ const clientIp = req => String(req.headers['x-forwarded-for'] || req.socket.remo
 
 // ---------------------------------------------------------------- Login
 const sign = v => crypto.createHmac('sha256', SECRET).update(v).digest('hex');
-function neuesToken() {
-  const v = 'v1.' + (Date.now() + 365 * 864e5);
+const pinHash = (pin, salt) => crypto.scryptSync(String(pin), salt, 32).toString('hex');
+function neuesToken(wer) {
+  const v = `v2.${Date.now() + 365 * 864e5}.${wer}`;
   return v + '.' + sign(v);
 }
-function eingeloggt(req) {
+// liefert { admin, id, name } oder null
+function benutzer(req) {
   const c = (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith('st_auth='));
-  if (!c) return false;
+  if (!c) return null;
   const t = decodeURIComponent(c.slice(8));
   const i = t.lastIndexOf('.');
-  if (i < 0) return false;
+  if (i < 0) return null;
   const v = t.slice(0, i);
-  return gleich(t.slice(i + 1), sign(v)) && Number(v.split('.')[1]) > Date.now();
+  if (!gleich(t.slice(i + 1), sign(v))) return null;
+  const [ver, exp, wer] = v.split('.');
+  if (ver !== 'v2' || Number(exp) < Date.now()) return null;
+  if (wer === 'admin') return { admin: true, id: 'admin', name: 'Chef' };
+  const z = zugaenge.liste.find(x => x.id === wer);
+  // Ohne geladene Zugangsliste (kurz nach Neustart, Brücke noch nicht da) Token weiter gelten lassen
+  if (!z) return zugaenge.ts ? null : { admin: false, id: wer, name: '' };
+  return { admin: false, id: z.id, name: z.name };
+}
+function pinPruefen(pin) {
+  if (gleich(pin, APP_PIN)) return 'admin';
+  for (const z of zugaenge.liste) if (gleich(pinHash(pin, z.salt), z.hash)) return z.id;
+  return null;
 }
 const versuche = new Map(); // ip -> { n, bis }
 function loginGesperrt(ip) {
@@ -97,6 +112,14 @@ function favoritenGeaendert(liste) {
   favoriten = { liste, ts: Date.now() };
   favoritenAnAlle(null);
 }
+function zugaengeAnAlle(ausser) {
+  const msg = JSON.stringify({ type: 'zugaenge', liste: zugaenge.liste, ts: zugaenge.ts });
+  for (const [, b] of bruecken) if (b.ws !== ausser && b.ws.readyState === 1) b.ws.send(msg);
+}
+function zugaengeGeaendert(liste) {
+  zugaenge = { liste, ts: Date.now() };
+  zugaengeAnAlle(null);
+}
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
 wss.on('connection', ws => {
@@ -123,6 +146,13 @@ wss.on('connection', ws => {
         favoritenAnAlle(ws);
       } else if (favoriten.ts) {
         ws.send(JSON.stringify({ type: 'favoriten', liste: favoriten.liste, ts: favoriten.ts }));
+      }
+      const zts = Number(m.zugTs) || 0;
+      if (Array.isArray(m.zugaenge) && zts > zugaenge.ts) {
+        zugaenge = { liste: m.zugaenge.filter(z => z && z.id && z.salt && z.hash), ts: zts };
+        zugaengeAnAlle(ws);
+      } else if (zugaenge.ts) {
+        ws.send(JSON.stringify({ type: 'zugaenge', liste: zugaenge.liste, ts: zugaenge.ts }));
       }
       return;
     }
@@ -188,15 +218,39 @@ async function api(req, res, u) {
   if (teile[0] === 'login' && m === 'POST') {
     const ip = clientIp(req);
     if (loginGesperrt(ip)) return json(res, 429, { error: 'Zu viele Versuche – bitte 15 Minuten warten' });
-    if (!gleich(String(body.pin || '').trim(), APP_PIN)) { fehlversuch(ip); return json(res, 401, { error: 'Falscher PIN' }); }
+    const wer = pinPruefen(String(body.pin || '').trim());
+    if (!wer) { fehlversuch(ip); return json(res, 401, { error: 'Falscher PIN' }); }
     versuche.delete(ip);
     const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
     return json(res, 200, { ok: true }, {
-      'Set-Cookie': `st_auth=${encodeURIComponent(neuesToken())}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`,
+      'Set-Cookie': `st_auth=${encodeURIComponent(neuesToken(wer))}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`,
     });
   }
-  if (!eingeloggt(req)) return json(res, 401, { error: 'Bitte anmelden' });
+  const ich = benutzer(req);
+  if (!ich) return json(res, 401, { error: 'Bitte anmelden' });
   if (teile[0] === 'logout') return json(res, 200, { ok: true }, { 'Set-Cookie': 'st_auth=; Path=/; Max-Age=0' });
+  if (teile[0] === 'ich') return json(res, 200, { name: ich.name, admin: ich.admin });
+
+  if (teile[0] === 'zugaenge') {
+    if (!ich.admin) return json(res, 403, { error: 'Nur mit dem Chef-PIN möglich' });
+    const liste = () => zugaenge.liste.map(z => ({ id: z.id, name: z.name }));
+    if (m === 'GET') return json(res, 200, liste());
+    if (m === 'POST') {
+      const name = String(body.name || '').trim().slice(0, 40);
+      const pin = String(body.pin || '').trim();
+      if (!name) return json(res, 400, { error: 'Bitte einen Namen eingeben' });
+      if (!/^\d{4,8}$/.test(pin)) return json(res, 400, { error: 'PIN muss 4 bis 8 Ziffern haben' });
+      if (pinPruefen(pin)) return json(res, 400, { error: 'Dieser PIN ist schon vergeben – bitte einen anderen wählen' });
+      if (!bruecken.size) return json(res, 503, { error: 'Keine Filiale online – PINs werden auf den Filial-PCs gespeichert' });
+      const salt = crypto.randomBytes(16).toString('hex');
+      zugaengeGeaendert([...zugaenge.liste, { id: crypto.randomUUID(), name, salt, hash: pinHash(pin, salt) }]);
+      return json(res, 200, liste());
+    }
+    if (m === 'DELETE' && teile[1]) {
+      zugaengeGeaendert(zugaenge.liste.filter(z => z.id !== teile[1]));
+      return json(res, 200, liste());
+    }
+  }
 
   if (teile[0] === 'filialen' && m === 'GET') {
     return json(res, 200, [...bekannteFilialen].map(name => ({ name, online: bruecken.has(name) })));
