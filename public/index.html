@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SoundTouch</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#14171c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SoundTouch">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="login" hidden>
+  <form id="login-form" class="karte login-karte">
+    <img src="icon-192.png" alt="" width="72" height="72">
+    <h1>SoundTouch</h1>
+    <p class="hinweis">Sport Gefäll · Bitte PIN eingeben</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN">
+    <button type="submit" class="gruen">Anmelden</button>
+  </form>
+</div>
+
+<header>
+  <h1>SoundTouch</h1>
+  <select id="filiale" class="filiale" aria-label="Filiale"></select>
+  <button id="aktualisieren" class="icon" title="Aktualisieren" aria-label="Aktualisieren">⟳</button>
+</header>
+
+<main>
+  <!-- BOXEN -->
+  <section id="tab-boxen" class="tab aktiv">
+    <div id="offline" class="karte warnung" hidden></div>
+    <div id="boxen-liste"></div>
+    <p id="boxen-leer" class="hinweis" hidden>Noch keine Box eingetragen. Unter <b>Einstellungen</b> kannst du Boxen suchen oder hinzufügen.</p>
+  </section>
+
+  <!-- RADIO -->
+  <section id="tab-radio" class="tab">
+    <label class="ziel">Abspielen auf
+      <select id="ziel"></select>
+    </label>
+
+    <div class="kopf">
+      <h2>Favoriten</h2>
+      <button id="fav-bearbeiten" class="klein">Bearbeiten</button>
+    </div>
+    <div id="favoriten" class="raster"></div>
+    <p id="fav-leer" class="hinweis" hidden>Noch keine Favoriten. Suche unten einen Sender und tippe auf ☆.</p>
+
+    <h2>Sender suchen</h2>
+    <form id="suche" class="suchzeile">
+      <input id="suchbegriff" type="search" placeholder="z. B. Ö3, Antenne, Jazz …" autocomplete="off">
+      <select id="land" aria-label="Land">
+        <option value="">Alle</option>
+        <option value="AT" selected>AT</option>
+        <option value="DE">DE</option>
+        <option value="CH">CH</option>
+        <option value="IT">IT</option>
+        <option value="GB">GB</option>
+        <option value="US">US</option>
+      </select>
+      <button type="submit">Suchen</button>
+    </form>
+    <div id="ergebnisse"></div>
+
+    <h2>Spotify</h2>
+    <div class="karte spotify">
+      <p>Spotify läuft direkt über <b>Spotify Connect</b>: Spotify-App öffnen, Playlist starten, unten auf das Geräte-Symbol tippen und die Box auswählen. Lautstärke und Gruppen steuerst du weiter hier.</p>
+      <a class="knopf gruen" href="spotify:">Spotify öffnen</a>
+    </div>
+  </section>
+
+  <!-- GRUPPE -->
+  <section id="tab-gruppe" class="tab">
+    <h2>Gruppe (alle spielen dasselbe)</h2>
+    <p class="hinweis">Häkchen = Box spielt mit. ● = Hauptgerät (Leader), auf dem du Sender wählst.</p>
+    <div id="gruppe-liste" class="karte"></div>
+    <div class="knoepfe">
+      <button id="gruppe-bilden" class="gruen">Gruppe bilden</button>
+      <button id="gruppe-aufloesen" class="rot">Gruppe auflösen</button>
+    </div>
+    <p id="gruppe-status" class="hinweis"></p>
+  </section>
+
+  <!-- EINSTELLUNGEN -->
+  <section id="tab-einst" class="tab">
+    <h2>Filialen</h2>
+    <div id="einst-filialen" class="karte"></div>
+    <p class="hinweis">Eine Filiale ist <b>online</b>, wenn dort der PC mit der Brücke läuft. Neue Filiale: Brücke auf einem PC dort einrichten und beim ersten Start den Namen eingeben.</p>
+
+    <h2 id="einst-boxen-titel">Boxen</h2>
+    <div id="einst-boxen" class="karte"></div>
+    <div class="knoepfe">
+      <button id="boxen-suchen">Boxen automatisch suchen</button>
+    </div>
+    <form id="box-neu" class="suchzeile">
+      <input id="box-ip" inputmode="decimal" placeholder="IP-Adresse, z. B. 192.168.100.120">
+      <button type="submit">Hinzufügen</button>
+    </form>
+
+    <h2>App aufs Handy</h2>
+    <div class="karte">
+      <p><b>iPhone:</b> in Safari öffnen → Teilen → „Zum Home-Bildschirm“.<br>
+         <b>Android:</b> in Chrome öffnen → ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.<br>
+         <b>PC:</b> in Chrome/Edge oben rechts auf „Installieren“.</p>
+    </div>
+    <div class="knoepfe"><button id="abmelden">Abmelden</button></div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="boxen" class="aktiv"><span>🔊</span>Boxen</button>
+  <button data-tab="radio"><span>📻</span>Radio</button>
+  <button data-tab="gruppe"><span>🔗</span>Gruppe</button>
+  <button data-tab="einst"><span>⚙️</span>Einstellungen</button>
+</nav>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<template id="tpl-box">
+  <div class="karte box">
+    <div class="zeile">
+      <div class="box-name">
+        <div class="name"></div>
+        <div class="typ"></div>
+      </div>
+      <span class="rolle"></span>
+      <button class="icon strom" title="Ein/Aus" aria-label="Ein/Aus">⏻</button>
+    </div>
+    <div class="jetzt">
+      <div class="cover"></div>
+      <div class="titel-block">
+        <div class="titel"></div>
+        <div class="untertitel"></div>
+      </div>
+      <button class="icon pp" title="Play/Pause" aria-label="Play/Pause">⏯</button>
+    </div>
+    <div class="laut">
+      <button class="icon klein leiser" aria-label="Leiser">−</button>
+      <input type="range" min="0" max="100" step="1" aria-label="Lautstärke">
+      <button class="icon klein lauter" aria-label="Lauter">+</button>
+      <span class="wert"></span>
+    </div>
+    <div class="chips">
+      <button data-q="RADIO">📻 Radio</button>
+      <button data-q="AUX">AUX</button>
+      <button data-q="BLUETOOTH">Bluetooth</button>
+    </div>
+  </div>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>
