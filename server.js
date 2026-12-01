@@ -135,6 +135,8 @@ wss.on('connection', ws => {
       clearTimeout(hallo);
       filiale = String(m.filiale || '').trim().slice(0, 40);
       if (!filiale) return ws.close(4001, 'Filiale fehlt');
+      // Groß-/Kleinschreibung egal: "haupt" wird zu "Haupt"
+      filiale = [...bekannteFilialen].find(f => f.toLowerCase() === filiale.toLowerCase()) || filiale;
       const alt = bruecken.get(filiale);
       if (alt && alt.ws !== ws) { try { alt.ws.close(4002, 'Ersetzt'); } catch { /* egal */ } }
       bruecken.set(filiale, { ws, pending: new Map(), seit: Date.now(), version: m.version || '' });
