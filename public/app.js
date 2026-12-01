@@ -284,7 +284,37 @@ $('#ergebnisse').addEventListener('click', async e => {
 });
 
 // ---------------------------------------------------------------- Gruppe
+let autoGruppe = null;
+async function ladeAutoGruppe() {
+  autoGruppe = null;
+  $('#auto-aktiv').checked = false;
+  $('#auto-status').textContent = '';
+  if (!filialeOnline()) return;
+  try {
+    autoGruppe = await api(fp('/autogruppe'));
+    $('#auto-aktiv').checked = !!autoGruppe.aktiv;
+    if (autoGruppe.aktiv && !boxen.some(b => b.role)) {
+      $$('#gruppe-liste input[type=checkbox]').forEach(x => { x.checked = autoGruppe.boxen.includes(x.value); });
+      $$('#gruppe-liste input[name=leader]').forEach(x => { x.checked = x.value === autoGruppe.leader; });
+    }
+    $('#auto-status').textContent = autoGruppe.aktiv
+      ? `Aktiv: ${boxName(autoGruppe.leader)} schaltet ${autoGruppe.boxen.filter(i => i !== autoGruppe.leader).map(boxName).join(', ')} mit.`
+      : 'Aus.';
+  } catch (e) { if (!(e instanceof NichtAngemeldet)) $('#auto-status').textContent = e.message; }
+}
+$('#auto-aktiv').addEventListener('change', async e => {
+  const aktiv = e.target.checked;
+  const boxenIps = $$('#gruppe-liste input[type=checkbox]:checked').map(x => x.value);
+  const leader = ($('#gruppe-liste input[name=leader]:checked') || {}).value;
+  try {
+    await api(fp('/autogruppe'), { method: 'POST', body: { aktiv, leader, boxen: boxenIps } });
+    toast(aktiv ? 'Automatik eingeschaltet' : 'Automatik ausgeschaltet');
+  } catch (x) { e.target.checked = !aktiv; if (!(x instanceof NichtAngemeldet)) toast(x.message, true); }
+  ladeAutoGruppe();
+});
+
 function renderGruppe() {
+  ladeAutoGruppe();
   const ok = boxen.filter(b => b.ok);
   const aktuellerLeader = (ok.find(b => b.role === 'leader') || ok[0] || {}).ip;
   $('#gruppe-liste').innerHTML = ok.map(b => `

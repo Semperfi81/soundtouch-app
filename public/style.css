@@ -122,3 +122,6 @@ nav button.aktiv { color: var(--akzent); background: var(--chip); }
 .login-karte input { font-size: 22px; text-align: center; letter-spacing: .3em; }
 .punkt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--rot); }
 .punkt.an { background: var(--gruen); }
+
+.schalter { display: flex; gap: 12px; align-items: flex-start; }
+.schalter input { width: 24px; height: 24px; flex: none; margin-top: 2px; accent-color: var(--gruen); }

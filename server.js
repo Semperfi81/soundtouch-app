@@ -298,6 +298,14 @@ async function api(req, res, u) {
     if (a === 'gruppe' && m === 'POST') return json(res, 200, await anBruecke(fil, 'gruppe', { leader: body.leader, boxen: body.boxen }, 25000));
     if (a === 'gruppe' && m === 'DELETE') return json(res, 200, await anBruecke(fil, 'gruppeAufloesen', {}, 25000));
     if (a === 'suchen' && m === 'POST') return json(res, 200, await anBruecke(fil, 'suchen', {}, 15000));
+    if (a === 'autogruppe') {
+      const b = bruecken.get(fil);
+      if (b && !/^(2\.([1-9]|\d{2,})|[3-9])/.test(b.version || '')) {
+        return json(res, 409, { error: `Die Brücke in ${fil} ist zu alt – bitte dort die neue Brücke (Version 2.1) installieren` });
+      }
+      if (m === 'GET') return json(res, 200, await anBruecke(fil, 'autoGruppeHolen'));
+      if (m === 'POST') return json(res, 200, await anBruecke(fil, 'autoGruppeSetzen', { aktiv: !!body.aktiv, leader: body.leader, boxen: body.boxen || [] }));
+    }
   }
   return json(res, 404, { error: 'Nicht gefunden' });
 }
