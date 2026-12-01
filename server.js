@@ -323,7 +323,9 @@ function serveStatic(res, p) {
   if (!f.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(404); return res.end(); }
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404); return res.end('Nicht gefunden'); }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    const kopf = { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
+    if (p.startsWith('/download/')) kopf['Content-Disposition'] = `attachment; filename="${path.basename(f)}"`;
+    res.writeHead(200, kopf);
     res.end(d);
   });
 }
