@@ -1,5 +1,5 @@
 // Service Worker: App-Gerüst offline verfügbar, API immer live
-const CACHE = 'soundtouch-v4';
+const CACHE = 'soundtouch-v5';
 const DATEIEN = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting()));

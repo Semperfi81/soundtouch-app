@@ -283,6 +283,25 @@ $('#ergebnisse').addEventListener('click', async e => {
   }
 });
 
+// Spotify-App öffnen: Android über Intent (mit Rückfall auf Play Store/Web), iPhone über spotify://,
+// am PC die Spotify-Webseite bzw. Desktop-App.
+$('#spotify-knopf').addEventListener('click', e => {
+  const ua = navigator.userAgent;
+  const android = /Android/i.test(ua);
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!android && !ios) return; // PC: normaler Link auf open.spotify.com
+  e.preventDefault();
+  if (android) {
+    location.href = 'intent://open#Intent;scheme=spotify;package=com.spotify.music;'
+      + 'S.browser_fallback_url=' + encodeURIComponent('https://open.spotify.com') + ';end';
+    return;
+  }
+  const weg = Date.now();
+  location.href = 'spotify://';
+  // Ist die App nicht installiert, bleibt die Seite sichtbar → Webseite öffnen
+  setTimeout(() => { if (!document.hidden && Date.now() - weg < 2500) window.open('https://open.spotify.com', '_blank'); }, 1500);
+});
+
 // ---------------------------------------------------------------- Gruppe
 let autoGruppe = null;
 async function ladeAutoGruppe() {
