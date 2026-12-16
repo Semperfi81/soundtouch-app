@@ -293,13 +293,13 @@ $('#spotify-knopf').addEventListener('click', e => {
   e.preventDefault();
   if (android) {
     location.href = 'intent://open#Intent;scheme=spotify;package=com.spotify.music;'
-      + 'S.browser_fallback_url=' + encodeURIComponent('https://open.spotify.com') + ';end';
+      + 'S.browser_fallback_url=' + encodeURIComponent('https://www.spotify.com') + ';end';
     return;
   }
   const weg = Date.now();
   location.href = 'spotify://';
   // Ist die App nicht installiert, bleibt die Seite sichtbar → Webseite öffnen
-  setTimeout(() => { if (!document.hidden && Date.now() - weg < 2500) window.open('https://open.spotify.com', '_blank'); }, 1500);
+  setTimeout(() => { if (!document.hidden && Date.now() - weg < 2500) window.open('https://www.spotify.com', '_blank'); }, 1500);
 });
 
 // ---------------------------------------------------------------- Gruppe
