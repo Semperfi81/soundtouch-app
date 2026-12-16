@@ -28,7 +28,7 @@
 <header>
   <h1>SoundTouch</h1>
   <select id="filiale" class="filiale" aria-label="Filiale"></select>
-  <button id="aktualisieren" class="icon" title="Aktualisieren" aria-label="Aktualisieren">⟳</button>
+  <button id="aktualisieren" class="aktualisieren" title="App neu laden">⟳<span> Aktualisieren</span></button>
 </header>
 
 <main>
@@ -139,6 +139,7 @@
 </nav>
 
 <div id="toast" role="status" aria-live="polite"></div>
+<button id="neue-version" class="neue-version" hidden>Neue Version verfügbar – hier tippen zum Aktualisieren</button>
 
 <template id="tpl-box">
   <div class="karte box">

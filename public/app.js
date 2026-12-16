@@ -114,7 +114,18 @@ async function laden() {
     if (!(e instanceof NichtAngemeldet)) toast(e.message, true);
   }
 }
-$('#aktualisieren').addEventListener('click', () => { ladeZaehler = 0; laden(); ladeFavoriten(); });
+// Aktualisieren: holt die neueste App-Version und lädt alles neu
+async function appNeuLaden() {
+  $('#aktualisieren').classList.add('dreht');
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg) await reg.update().catch(() => {});
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+  } catch { /* egal */ }
+  location.reload();
+}
+$('#aktualisieren').addEventListener('click', appNeuLaden);
+$('#neue-version').addEventListener('click', appNeuLaden);
 setInterval(() => { if (!document.hidden && $('#login').hidden) laden(); }, 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#login').hidden) { ladeZaehler = 0; laden(); } });
 
@@ -431,5 +442,20 @@ function start() {
   laden();
   ladeFavoriten();
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    // Neue Version gefunden → Hinweis zeigen
+    reg.addEventListener('updatefound', () => {
+      const neu = reg.installing;
+      if (neu) neu.addEventListener('statechange', () => {
+        if (neu.state === 'installed' && navigator.serviceWorker.controller) $('#neue-version').hidden = false;
+      });
+    });
+    // Beim Zurückkehren in die App nach Updates schauen (höchstens alle 10 Minuten)
+    let zuletztGeprueft = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && Date.now() - zuletztGeprueft > 10 * 60e3) { zuletztGeprueft = Date.now(); reg.update().catch(() => {}); }
+    });
+  }).catch(() => {});
+}
 start();

@@ -125,3 +125,11 @@ nav button.aktiv { color: var(--akzent); background: var(--chip); }
 
 .schalter { display: flex; gap: 12px; align-items: flex-start; }
 .schalter input { width: 24px; height: 24px; flex: none; margin-top: 2px; accent-color: var(--gruen); }
+
+.aktualisieren { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; padding: 8px 12px; flex: none; }
+.aktualisieren.dreht { animation: drehen .8s linear infinite; }
+@keyframes drehen { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@media (max-width: 420px) { .aktualisieren span { display: none; } .aktualisieren { width: 44px; height: 44px; justify-content: center; font-size: 22px; border-radius: 50%; padding: 0; } }
+.neue-version { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 64px); z-index: 30;
+  background: var(--akzent); color: #fff; font-weight: 600; box-shadow: 0 4px 16px rgba(0,0,0,.2); width: max-content; max-width: 92vw; }
+.neue-version[hidden] { display: none; }
