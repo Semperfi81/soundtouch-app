@@ -300,8 +300,19 @@ $('#spotify-knopf').addEventListener('click', e => {
   const ua = navigator.userAgent;
   const android = /Android/i.test(ua);
   const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (!android && !ios) return; // PC: normaler Link auf open.spotify.com
   e.preventDefault();
+  if (!android && !ios) {
+    // PC: Spotify-App für Windows/Mac öffnen; ist sie nicht installiert, die Download-Seite zeigen
+    let weg = false;
+    const merken = () => { weg = true; };
+    window.addEventListener('blur', merken, { once: true });
+    location.href = 'spotify:';
+    setTimeout(() => {
+      window.removeEventListener('blur', merken);
+      if (!weg && !document.hidden) window.open('https://www.spotify.com/download', '_blank');
+    }, 2000);
+    return;
+  }
   if (android) {
     location.href = 'intent://open#Intent;scheme=spotify;package=com.spotify.music;'
       + 'S.browser_fallback_url=' + encodeURIComponent('https://www.spotify.com') + ';end';
